@@ -24,7 +24,8 @@ namespace PowerOptionEditor
     {
         public static int Export(string path, List<SettingRow> rows)
         {
-            List<SchemeItem> schemes = PowerCatalog.LoadSchemes();
+            bool hasOverlays;
+            List<SchemeItem> schemes = PowerCatalog.BackupTargets(out hasOverlays);
             XmlWriterSettings settings = new XmlWriterSettings();
             settings.Indent = true;
             settings.Encoding = new UTF8Encoding(true);
@@ -43,7 +44,8 @@ namespace PowerOptionEditor
                     {
                         if (groupOpen) writer.WriteEndElement();
                         writer.WriteStartElement("subgroup");
-                        writer.WriteAttributeString("guid", row.Subgroup.ToString("D"));
+                        Guid group = row.Subgroup == Guid.Empty ? PowerCatalog.NoSubgroup : row.Subgroup;
+                        writer.WriteAttributeString("guid", group.ToString("D"));
                         openGroup = row.Subgroup;
                         groupOpen = true;
                     }
@@ -81,14 +83,17 @@ namespace PowerOptionEditor
             }
         }
 
-        public static int Import(string path, out int written, out int skipped, out uint error)
+        public static int Import(string path, out int written, out int skipped, out uint error, out uint applyError)
         {
             written = 0;
             skipped = 0;
             error = Native.Ok;
+            applyError = Native.Ok;
             int failed = 0;
-            List<SchemeItem> schemes = PowerCatalog.LoadSchemes();
+            bool hasOverlays;
+            List<SchemeItem> schemes = PowerCatalog.BackupTargets(out hasOverlays);
             XmlDocument document = new XmlDocument();
+            document.XmlResolver = null;
             document.Load(path);
             XmlNodeList settings = document.SelectNodes("/root/subgroup/setting");
             if (settings == null) return 0;
@@ -103,8 +108,9 @@ namespace PowerOptionEditor
                     continue;
                 }
                 if (!ImportIndices(setting, row, schemes, ref written, ref skipped, ref failed, ref error))
-                    return failed;
+                    break;
             }
+            if (written > 0) applyError = PowerCatalog.ReapplyActiveSettings(hasOverlays);
             return failed;
         }
 
@@ -115,6 +121,7 @@ namespace PowerOptionEditor
             Guid settingId;
             if (subgroup == null || !Guid.TryParse(subgroup.GetAttribute("guid"), out subgroupId)
                 || !Guid.TryParse(setting.GetAttribute("guid"), out settingId)) return null;
+            if (subgroupId == PowerCatalog.NoSubgroup) subgroupId = Guid.Empty;
             return new SettingRow { Subgroup = subgroupId, Setting = settingId };
         }
 

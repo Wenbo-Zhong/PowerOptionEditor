@@ -52,6 +52,7 @@
   <string key="idle.sensitivity">Idle sensitivity (%)</string>
   <string key="idle.timeout.seconds">Idle timeout (seconds)</string>
   <string key="import">Import</string>
+  <string key="import.apply.failed">Could not reapply the active plan or overlay: </string>
   <string key="import.stopped">Import stopped: </string>
   <string key="imported.wrote">Imported. Wrote </string>
   <string key="increment">    Increment </string>

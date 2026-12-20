@@ -29,6 +29,7 @@ namespace PowerOptionEditor
         public const uint AccessScheme = 16;
         public const uint AccessSubgroup = 17;
         public const uint AccessSetting = 18;
+        public const uint AccessOverlayScheme = 26;
         public const uint HideAttribute = 1;
 
         [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
@@ -78,6 +79,10 @@ namespace PowerOptionEditor
         public static extern uint PowerGetActiveScheme(IntPtr userRoot, out IntPtr activePolicyGuid);
         [DllImport("powrprof.dll", SetLastError = true)]
         public static extern uint PowerSetActiveScheme(IntPtr userRoot, IntPtr schemeGuid);
+        [DllImport("powrprof.dll")]
+        public static extern uint PowerGetActualOverlayScheme(out Guid overlay);
+        [DllImport("powrprof.dll")]
+        public static extern uint PowerSetActiveOverlayScheme(ref Guid overlay);
         [DllImport("powrprof.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.U1)]
         public static extern bool GetActivePwrScheme(out uint index);

@@ -313,7 +313,7 @@ namespace PowerOptionEditor
         public static string DefinitionPath(Guid group, Guid setting)
         {
             // Windows can represent ungrouped settings with either identifier.
-            if (group == Guid.Empty || group == new Guid("fea3413e-7e05-4911-9a71-700331f1c294"))
+            if (group == Guid.Empty || group == NoSubgroup)
                 return PowerRoot + "\\" + setting.ToString("D");
             return PowerRoot + "\\" + group.ToString("D") + "\\" + setting.ToString("D");
         }

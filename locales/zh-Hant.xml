@@ -52,6 +52,7 @@
   <string key="idle.sensitivity">閒置靈敏度（%）</string>
   <string key="idle.timeout.seconds">閒置逾時（秒）</string>
   <string key="import">匯入</string>
+  <string key="import.apply.failed">重新套用目前計劃或覆寫層失敗：</string>
   <string key="import.stopped">匯入中斷：</string>
   <string key="imported.wrote">已匯入。寫入 </string>
   <string key="increment">    步進 </string>

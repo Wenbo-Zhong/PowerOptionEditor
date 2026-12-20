@@ -456,17 +456,16 @@ namespace PowerOptionEditor
                 int written;
                 int skipped;
                 uint error;
-                int failed = PlanFile.Import(dialog.FileName, out written, out skipped, out error);
+                uint applyError;
+                int failed = PlanFile.Import(dialog.FileName, out written, out skipped, out error, out applyError);
                 InvalidateCatalog();
-                if (error != Native.Ok)
-                    ReloadSettings(Ui.T("import.stopped") + Explain(error));
-                else
-                    ReloadSettings(Ui.T("imported.wrote")
-                        + written.ToString(CultureInfo.InvariantCulture)
-                        + Ui.T("skipped")
-                        + skipped.ToString(CultureInfo.InvariantCulture)
-                        + Ui.T("failed.08926bbc")
-                        + failed.ToString(CultureInfo.InvariantCulture) + ".");
+                string summary = Ui.T("imported.wrote") + written.ToString(CultureInfo.InvariantCulture)
+                    + Ui.T("skipped") + skipped.ToString(CultureInfo.InvariantCulture)
+                    + Ui.T("failed.08926bbc") + failed.ToString(CultureInfo.InvariantCulture) + ".";
+                if (error == Native.AccessDenied) summary += " " + Ui.T("import.stopped") + Explain(error);
+                else if (error != Native.Ok) summary += " " + Explain(error);
+                if (applyError != Native.Ok) summary += " " + Ui.T("import.apply.failed") + Explain(applyError);
+                ReloadSettings(summary);
             }
             catch (Exception ex) { Report(ex.Message); }
         }

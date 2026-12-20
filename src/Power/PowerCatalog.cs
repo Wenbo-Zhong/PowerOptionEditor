@@ -21,6 +21,41 @@ namespace PowerOptionEditor
     static partial class PowerCatalog
     {
         public static bool Modern;
+        public static readonly Guid NoSubgroup = new Guid("fea3413e-7e05-4911-9a71-700331f1c294");
+
+        // Backup targets include overlays, but the daily plan selector only lists schemes.
+        public static List<SchemeItem> BackupTargets(out bool hasOverlays)
+        {
+            List<SchemeItem> targets = LoadSchemes();
+            hasOverlays = false;
+            if (!Modern) return targets;
+            foreach (Guid id in Enumerate(null, null, Native.AccessOverlayScheme))
+            {
+                if (id == Guid.Empty || targets.Exists(s => s.Guid == id)) continue;
+                targets.Add(new SchemeItem { Guid = id });
+                hasOverlays = true;
+            }
+            return targets;
+        }
+
+        public static uint ReapplyActiveSettings(bool hasOverlays)
+        {
+            IntPtr active;
+            uint result = Native.PowerGetActiveScheme(IntPtr.Zero, out active);
+            if (result != Native.Ok) return result;
+            try { result = Native.PowerSetActiveScheme(IntPtr.Zero, active); }
+            finally { Native.LocalFree(active); }
+            if (!hasOverlays) return result;
+            try
+            {
+                Guid overlay;
+                uint status = Native.PowerGetActualOverlayScheme(out overlay);
+                if (status == Native.Ok) status = Native.PowerSetActiveOverlayScheme(ref overlay);
+                if (result == Native.Ok) result = status;
+            }
+            catch (EntryPointNotFoundException) { /* Older Windows lacks overlay APIs. */ }
+            return result;
+        }
 
         public static List<SchemeItem> LoadSchemes()
         {
