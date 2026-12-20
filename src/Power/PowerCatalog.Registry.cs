@@ -298,7 +298,7 @@ namespace PowerOptionEditor
         {
             if (FindRow(rows, group, setting) != null) return;
             SettingRow row = ReadSetting(scheme, group, groupName, setting);
-            using (RegistryKey key = OpenDefinition(group, setting))
+            using (RegistryKey key = Registry.LocalMachine.OpenSubKey(DefinitionPath(group, setting)))
             {
                 if (key != null)
                 {
@@ -310,12 +310,12 @@ namespace PowerOptionEditor
             if (IsMachineSetting(row)) rows.Add(row);
         }
 
-        static RegistryKey OpenDefinition(Guid group, Guid setting)
+        public static string DefinitionPath(Guid group, Guid setting)
         {
-            string path = group == Guid.Empty
-                ? PowerRoot + "\\" + setting.ToString("D")
-                : PowerRoot + "\\" + group.ToString("D") + "\\" + setting.ToString("D");
-            return Registry.LocalMachine.OpenSubKey(path);
+            // Windows can represent ungrouped settings with either identifier.
+            if (group == Guid.Empty || group == new Guid("fea3413e-7e05-4911-9a71-700331f1c294"))
+                return PowerRoot + "\\" + setting.ToString("D");
+            return PowerRoot + "\\" + group.ToString("D") + "\\" + setting.ToString("D");
         }
 
         static SettingRow FindRow(List<SettingRow> rows, Guid group, Guid setting)

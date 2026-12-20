@@ -486,27 +486,12 @@ namespace PowerOptionEditor
         void OpenRegistry()
         {
             SettingRow row = SelectedRow();
-            SchemeItem scheme = _schemes.SelectedItem as SchemeItem;
-            if (row == null || row.Legacy || (row.Profile == Guid.Empty && (scheme == null || scheme.Legacy))) return;
+            if (row == null || row.Legacy) return;
             try
             {
-                string path;
-                bool definition = false;
-                if (row.Profile != Guid.Empty)
-                {
-                    path = ProfileCatalog.Path(row, row.Profile, row.ProfileScheme);
-                }
-                else
-                {
-                    string settingPath = (row.Subgroup == Guid.Empty ? "" : row.Subgroup.ToString("D") + "\\")
-                        + row.Setting.ToString("D");
-                    path = @"SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes\"
-                        + scheme.Guid.ToString("D") + "\\" + settingPath;
-                    using (RegistryKey values = Registry.LocalMachine.OpenSubKey(path))
-                        definition = values == null;
-                    if (definition)
-                        path = @"SYSTEM\CurrentControlSet\Control\Power\PowerSettings\" + settingPath;
-                }
+                string path = row.Profile == Guid.Empty
+                    ? PowerCatalog.DefinitionPath(row.Subgroup, row.Setting)
+                    : ProfileCatalog.Path(row, row.Profile, row.ProfileScheme);
                 using (RegistryKey target = Registry.LocalMachine.OpenSubKey(path))
                 {
                     if (target == null)
@@ -517,19 +502,11 @@ namespace PowerOptionEditor
                 }
                 using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Applets\Regedit"))
                 {
-                    string previous = key.GetValue("LastKey") as string;
-                    string prefix = Ui.T("computer");
-                    if (!string.IsNullOrEmpty(previous))
-                    {
-                        string root = previous.Split('\\')[0];
-                        if (!string.IsNullOrEmpty(root) && root != "." && !root.StartsWith("HKEY_", StringComparison.OrdinalIgnoreCase))
-                            prefix = root;
-                    }
-                    key.SetValue("LastKey", prefix + @"\HKEY_LOCAL_MACHINE\" + path);
+                    key.SetValue("LastKey", @"HKEY_LOCAL_MACHINE\" + path);
                 }
                 // An existing Regedit window does not reread LastKey.
                 Process.Start(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "regedit.exe"), "/m");
-                Report(definition ? Ui.T("registry.definition.opened") : "");
+                Report("");
             }
             catch (Exception ex) { Report(ex.Message); }
         }

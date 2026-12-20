@@ -12,7 +12,6 @@
   <string key="battery">電池</string>
   <string key="best.power.efficiency.overlay">最佳能源效率（覆蓋層）</string>
   <string key="changes.have.not.been.written.click.write.values.to.save">已修改，尚未寫入。請點擊「寫入數值」儲存。</string>
-  <string key="computer">電腦</string>
   <string key="constrained">受限</string>
   <string key="copied.the.setting.guid">已複製設定 GUID。</string>
   <string key="copy.guid">複製 GUID</string>
@@ -80,7 +79,6 @@
   <string key="not.overridden">未覆寫</string>
   <string key="open.registry">開啟登錄編輯器</string>
   <string key="registry.key.missing">此設定對應的登錄機碼不存在。</string>
-  <string key="registry.definition.opened">此電源計劃尚未儲存覆寫值，已開啟設定定義。</string>
   <string key="plan.root">（配置根設定）</string>
   <string key="power.backup.xml.xml">電源備份 (*.xml)|*.xml</string>
   <string key="power.button">電源按鈕</string>
