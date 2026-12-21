@@ -70,7 +70,6 @@
   <string key="minimum.sleep.state">最小睡眠状态</string>
   <string key="multimedia.qos">多媒体</string>
   <string key="no">否</string>
-  <string key="no.pending.changes">没有待写入的修改</string>
   <string key="loading.power.plans">正在读取电源方案…</string>
   <string key="loading.settings">正在读取设置…</string>
   <string key="no.power.plans.were.found">没有读到电源方案。</string>
@@ -137,4 +136,8 @@
   <string key="write.values.pending">写入数值（尚未写入）</string>
   <string key="wrote">已写入“</string>
   <string key="yes">是</string>
+  <string key="more.actions">更多操作</string>
+  <string key="settings.list">电源设置</string>
+  <string key="setting.description">设置说明</string>
+  <string key="select.setting">选择一项设置</string>
 </language>

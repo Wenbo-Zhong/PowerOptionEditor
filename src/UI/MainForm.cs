@@ -37,14 +37,16 @@ namespace PowerOptionEditor
         readonly TextBox _search = new TextBox();
         readonly ListView _grid = new BufferedListView();
         readonly SelectableTextBox _description = new SelectableTextBox();
+        readonly Label _settingTitle = new Label();
+        readonly TableLayoutPanel _inspector = new TableLayoutPanel();
         readonly Label _meta = new Label();
         readonly ComboBox _acList = new ComboBox();
         readonly ComboBox _dcList = new ComboBox();
         readonly TextBox _acBox = new TextBox();
         readonly TextBox _dcBox = new TextBox();
         readonly CheckBox _hidden = new CheckBox();
-        readonly Button _apply = new ThemeButton();
-        readonly Button _defaults = new ThemeButton();
+        readonly Button _apply = new ThemedButton();
+        readonly Button _defaults = new ThemedButton();
         readonly Label _status = new Label();
         readonly Label _pending = new Label();
         readonly List<SettingRow> _rows = new List<SettingRow>();
@@ -62,6 +64,8 @@ namespace PowerOptionEditor
             public int TopIndex;
         }
         readonly Panel _bar = new Panel();
+        readonly TableLayoutPanel _searchGroup = new TableLayoutPanel();
+        Label _scenarioCaption;
         readonly Panel _editorRow = new Panel();
         readonly Panel _actionRow = new Panel();
         Label _acCaption;
@@ -79,7 +83,6 @@ namespace PowerOptionEditor
             InitializeTabs();
             InitializeSelectors();
             InitializeToolbarActions();
-            InitializeSystemActions();
             ArrangeBar();
             InitializeGrid();
             TableLayoutPanel detail = InitializeDetails();
@@ -192,6 +195,7 @@ namespace PowerOptionEditor
                 _apply.Enabled = has && (row.HasAc || row.HasDc);
                 _defaults.Enabled = has && !row.Legacy && (row.HasAcDefault || row.HasDcDefault);
                 _hidden.Enabled = has && row.AttributesKnown && !row.Legacy && row.Profile == Guid.Empty;
+                _settingTitle.Text = has ? row.Name : Ui.T("select.setting");
                 _description.Text = has ? (row.Description ?? "") + (row.Profile != Guid.Empty ? Ui.T("scenario.override.missing.values.use.daily.settings.changes.take.effec") : "") : "";
                 if (!has)
                 {
@@ -239,23 +243,27 @@ namespace PowerOptionEditor
                 && (!TryReadEditor(_dcList, _dcBox, true, row.Dc, out dc) || dc != row.Dc);
             bool hiddenChanged = row != null && _hidden.Enabled && _hidden.Checked != row.Hidden;
             bool changed = acChanged || dcChanged || hiddenChanged;
-            _pending.Text = changed
-                ? Ui.T("changes.have.not.been.written.click.write.values.to.save")
-                : Ui.T("no.pending.changes");
-            _pending.BackColor = changed ? _theme.Pending : _theme.Surface;
+            _pending.Visible = changed;
+            _pending.Text = changed ? Ui.T("changes.have.not.been.written.click.write.values.to.save") : "";
+            _pending.BackColor = changed ? _theme.Pending : _theme.Detail;
             _pending.ForeColor = changed ? _theme.PendingText : _theme.Text;
             _acBox.BackColor = _acList.BackColor = acChanged ? _theme.Pending : _theme.Input;
             _dcBox.BackColor = _dcList.BackColor = dcChanged ? _theme.Pending : _theme.Input;
             _acBox.ForeColor = _acList.ForeColor = acChanged ? _theme.PendingText : _theme.InputText;
             _dcBox.ForeColor = _dcList.ForeColor = dcChanged ? _theme.PendingText : _theme.InputText;
-            _hidden.BackColor = hiddenChanged ? _theme.Pending : _theme.Surface;
+            _hidden.BackColor = hiddenChanged ? _theme.Pending : _theme.Detail;
             _hidden.ForeColor = hiddenChanged ? _theme.PendingText : _theme.Text;
             _apply.Text = changed
                 ? Ui.T("write.values.pending")
                 : Ui.T("write.values");
-            _apply.UseVisualStyleBackColor = !changed && !_theme.Dark;
-            _apply.BackColor = changed ? _theme.Pending : _theme.Surface;
-            _apply.ForeColor = changed ? _theme.PendingText : _theme.Text;
+            bool emphasize = changed && !_theme.HighContrast;
+            _apply.FlatStyle = emphasize || _theme.Dark ? FlatStyle.Flat : FlatStyle.Standard;
+            _apply.UseVisualStyleBackColor = !emphasize && !_theme.Dark;
+            _apply.BackColor = emphasize ? _theme.ApplyFill : _theme.ButtonFill;
+            _apply.ForeColor = emphasize ? Color.White : _theme.Text;
+            _apply.FlatAppearance.BorderColor = emphasize ? _theme.ApplyFill : _theme.ButtonBorder;
+            _apply.FlatAppearance.MouseOverBackColor = emphasize ? _theme.ApplyHover : _theme.ButtonHover;
+            _apply.FlatAppearance.MouseDownBackColor = emphasize ? _theme.ApplyFill : _theme.ButtonFill;
             Text = (PowerCatalog.Modern ? Ui.Title : Ui.Title + Ui.T("legacy.power.schemes.windows.server.2003"))
                 + (changed ? Ui.T("unsaved.changes") : "");
             ArrangeActions();

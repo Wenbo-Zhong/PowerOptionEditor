@@ -96,7 +96,7 @@ namespace PowerOptionEditor
         {
             _pageContent.SuspendLayout();
             _mode.SelectedTab.Controls.Add(_pageContent);
-            _profiles.Visible = SceneMode;
+            _profiles.Visible = _scenarioCaption.Visible = SceneMode;
             foreach (Control control in _dailyControls) control.Visible = !SceneMode;
             _pageContent.ResumeLayout(true);
             QueueLayoutRepair();

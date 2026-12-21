@@ -16,6 +16,13 @@ namespace PowerOptionEditor
         public Color Input { get { return Dark ? Color.FromArgb(42, 45, 50) : SystemColors.Window; } }
         public Color Text { get { return Dark ? Color.FromArgb(245, 246, 248) : SystemColors.ControlText; } }
         public Color InputText { get { return Dark ? Text : SystemColors.WindowText; } }
+        public Color Detail { get { return Dark ? Color.FromArgb(38, 41, 46) : HighContrast ? SystemColors.Control : SystemColors.Window; } }
+        public Color SecondaryText { get { return Dark ? Color.FromArgb(188, 196, 207) : HighContrast ? SystemColors.ControlText : Color.FromArgb(77, 84, 97); } }
+        public Color ButtonFill { get { return Dark ? Color.FromArgb(46, 50, 57) : SystemColors.Control; } }
+        public Color ButtonBorder { get { return Dark ? Color.FromArgb(132, 143, 158) : SystemColors.ControlDark; } }
+        public Color ButtonHover { get { return Dark ? Color.FromArgb(62, 69, 80) : SystemColors.ControlLight; } }
+        public Color ApplyFill { get { return Color.FromArgb(23, 87, 155); } }
+        public Color ApplyHover { get { return Color.FromArgb(31, 102, 174); } }
         public Color Pending { get { return HighContrast ? SystemColors.Highlight : Dark ? Color.FromArgb(83, 65, 30) : Color.FromArgb(255, 244, 214); } }
         public Color PendingText { get { return HighContrast ? SystemColors.HighlightText : Dark ? Color.FromArgb(255, 222, 156) : Color.FromArgb(112, 76, 20); } }
 
@@ -65,19 +72,20 @@ namespace PowerOptionEditor
             Button button = control as Button;
             if (button != null)
             {
-                ThemeButton themed = button as ThemeButton;
-                if (themed != null) themed.Dark = Dark;
                 button.FlatStyle = Dark ? FlatStyle.Flat : FlatStyle.Standard;
                 button.UseVisualStyleBackColor = !Dark;
-                button.FlatAppearance.BorderColor = Color.FromArgb(90, 90, 90);
-                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(58, 58, 58);
+                ThemedButton themed = button as ThemedButton;
+                if (themed != null) themed.Dark = Dark;
+                button.BackColor = ButtonFill;
+                button.FlatAppearance.BorderColor = ButtonBorder;
+                button.FlatAppearance.MouseOverBackColor = ButtonHover;
+                button.FlatAppearance.MouseDownBackColor = ButtonFill;
             }
             CheckBox check = control as CheckBox;
             if (check != null) check.UseVisualStyleBackColor = !Dark;
             ComboBox combo = control as ComboBox;
             if (combo != null)
             {
-                combo.FlatStyle = Dark ? FlatStyle.Flat : FlatStyle.Standard;
                 combo.DrawItem -= DrawComboItem;
                 combo.DrawMode = Dark ? DrawMode.OwnerDrawFixed : DrawMode.Normal;
                 if (Dark) combo.DrawItem += DrawComboItem;
@@ -91,7 +99,7 @@ namespace PowerOptionEditor
                 list.DrawItem -= DrawItem;
                 list.DrawSubItem -= DrawSubItem;
                 list.OwnerDraw = Dark;
-                list.GridLines = !Dark;
+                list.GridLines = HighContrast;
                 if (Dark)
                 {
                     list.DrawColumnHeader += DrawHeader;
@@ -99,9 +107,10 @@ namespace PowerOptionEditor
                     list.DrawSubItem += DrawSubItem;
                 }
             }
-            if (control is ListView || control is TextBoxBase)
+            if (control is ListView || control is TextBoxBase || combo != null)
             {
-                try { SetWindowTheme(control.Handle, Dark ? "DarkMode_Explorer" : null, null); }
+                string theme = Dark ? (combo == null ? "DarkMode_Explorer" : "DarkMode_CFD") : null;
+                try { SetWindowTheme(control.Handle, theme, null); }
                 catch (DllNotFoundException) { }
                 catch (EntryPointNotFoundException) { }
             }
@@ -156,7 +165,6 @@ namespace PowerOptionEditor
             using (SolidBrush brush = new SolidBrush(background)) e.Graphics.FillRectangle(brush, bounds);
             using (Pen grid = new Pen(Color.FromArgb(67, 73, 82)))
             {
-                e.Graphics.DrawLine(grid, bounds.Right - 1, bounds.Top, bounds.Right - 1, bounds.Bottom);
                 e.Graphics.DrawLine(grid, bounds.Left, bounds.Bottom - 1, bounds.Right, bounds.Bottom - 1);
             }
             Rectangle text = bounds;
@@ -226,61 +234,26 @@ namespace PowerOptionEditor
         }
     }
 
-    sealed class ThemeButton : Button
+    sealed class ThemedButton : Button
     {
-        public bool Dark;
-        bool _keyboardPressed;
-
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Invalidate(); }
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Invalidate(); }
-        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); Invalidate(); }
-        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); Invalidate(); }
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Space) { _keyboardPressed = true; Invalidate(); }
-            base.OnKeyDown(e);
-        }
-        protected override void OnKeyUp(KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Space) { _keyboardPressed = false; Invalidate(); }
-            base.OnKeyUp(e);
-        }
-        protected override void OnLostFocus(EventArgs e)
-        {
-            _keyboardPressed = false;
-            base.OnLostFocus(e);
-            Invalidate();
-        }
+        public bool Dark { get; set; }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (!Dark) { base.OnPaint(e); return; }
-            bool hover = Enabled && ClientRectangle.Contains(PointToClient(MousePosition));
-            bool pressed = Enabled && (_keyboardPressed || (hover && (MouseButtons & MouseButtons.Left) != 0));
-            bool focus = Enabled && Focused && ShowFocusCues;
-            // A visible surface and a DPI-scaled inner border distinguish buttons
-            // from surrounding panels without relying on the text alone.
-            Color fill = pressed ? Color.FromArgb(35, 65, 92)
-                : hover ? Color.FromArgb(67, 74, 84)
-                : BackColor == Color.FromArgb(30, 32, 36) ? Color.FromArgb(46, 50, 57) : BackColor;
-            using (SolidBrush brush = new SolidBrush(fill)) e.Graphics.FillRectangle(brush, ClientRectangle);
-            Color edge = !Enabled ? Color.FromArgb(100, 107, 117)
-                : focus || hover || pressed ? Color.FromArgb(139, 202, 255) : Color.FromArgb(155, 166, 181);
-            int thickness = Math.Max(2, (int)Math.Round(2 * e.Graphics.DpiX / 96.0));
-            using (SolidBrush border = new SolidBrush(edge))
+            if (!Dark || Enabled)
             {
-                e.Graphics.FillRectangle(border, 0, 0, Width, thickness);
-                e.Graphics.FillRectangle(border, 0, Height - thickness, Width, thickness);
-                e.Graphics.FillRectangle(border, 0, 0, thickness, Height);
-                e.Graphics.FillRectangle(border, Width - thickness, 0, thickness, Height);
+                base.OnPaint(e);
+                return;
             }
-            Rectangle caption = Rectangle.Inflate(ClientRectangle, -thickness - 1, -thickness);
-            if (pressed) caption.Offset(1, 1);
-            TextRenderer.DrawText(e.Graphics, Text, Font, caption,
-                Enabled ? ForeColor : Color.FromArgb(170, 175, 183),
+
+            // WinForms' flat disabled caption uses a dark system color.
+            Rectangle caption = Rectangle.Inflate(ClientRectangle, -1, -1);
+            using (SolidBrush background = new SolidBrush(BackColor))
+                e.Graphics.FillRectangle(background, e.ClipRectangle);
+            using (Pen border = new Pen(Color.FromArgb(89, 97, 108)))
+                e.Graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+            TextRenderer.DrawText(e.Graphics, Text, Font, caption, Color.FromArgb(162, 171, 183),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            if (focus)
-                ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -thickness - 2, -thickness - 2), ForeColor, fill);
         }
     }
 

@@ -70,7 +70,6 @@
   <string key="minimum.sleep.state">Minimum sleep state</string>
   <string key="multimedia.qos">Multimedia QoS</string>
   <string key="no">No</string>
-  <string key="no.pending.changes">No pending changes</string>
   <string key="loading.power.plans">Loading power plans…</string>
   <string key="loading.settings">Loading settings…</string>
   <string key="no.power.plans.were.found">No power plans were found.</string>
@@ -137,4 +136,8 @@ Scenario override; missing values use daily settings. Changes take effect on the
   <string key="write.values.pending">Write values (pending)</string>
   <string key="wrote">Wrote "</string>
   <string key="yes">Yes</string>
+  <string key="more.actions">More actions</string>
+  <string key="settings.list">Power settings</string>
+  <string key="setting.description">Setting description</string>
+  <string key="select.setting">Select a setting</string>
 </language>
