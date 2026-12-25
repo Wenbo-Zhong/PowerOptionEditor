@@ -52,7 +52,7 @@
   <string key="idle.sensitivity">空闲灵敏度（%）</string>
   <string key="idle.timeout.seconds">空闲超时（秒）</string>
   <string key="import">导入</string>
-  <string key="import.apply.failed">重新应用当前方案或覆盖层失败：</string>
+  <string key="reapply.failed">重新应用当前方案或覆盖层失败：</string>
   <string key="import.stopped">导入中断：</string>
   <string key="imported.wrote">已导入。写入 </string>
   <string key="increment">    步进 </string>

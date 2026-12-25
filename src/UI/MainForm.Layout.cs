@@ -179,7 +179,13 @@ namespace PowerOptionEditor
             AddColumn(Ui.T("hidden"));
             AddColumn(Ui.T("units"));
             _grid.SelectedIndexChanged += delegate { if (!_filling) ShowSelected(); if (_theme.Dark) _grid.Invalidate(); };
-            _grid.DoubleClick += delegate { OpenRegistry(); };
+            _grid.DoubleClick += delegate { OpenRegistry(true); };
+            _grid.ColumnWidthChanged += delegate(object sender, ColumnWidthChangedEventArgs e)
+            {
+                int[] widths;
+                if (!_filling && _columnWidths.TryGetValue(_mode.SelectedIndex, out widths))
+                    widths[e.ColumnIndex] = _grid.Columns[e.ColumnIndex].Width;
+            };
             _pageContent.Controls.Add(_grid, 0, 1);
         }
 
@@ -374,6 +380,8 @@ namespace PowerOptionEditor
         void RefreshTheme()
         {
             if (!_theme.Apply(this)) return;
+            foreach (ListViewItem item in _grid.Items)
+                _theme.MarkDefaults(item, (SettingRow)item.Tag);
             _inspector.BackColor = _editorRow.BackColor = _actionRow.BackColor
                 = _settingTitle.BackColor = _description.BackColor = _meta.BackColor
                 = _acCaption.BackColor = _dcCaption.BackColor = _theme.Detail;
@@ -517,11 +525,12 @@ namespace PowerOptionEditor
 
         void FitColumns(ListViewItem[] items)
         {
-            string key = (_boundViewKey ?? "") + "|" + (OverlayMode && _differences.Checked) + "|" + _search.Text;
+            int page = _mode.SelectedIndex;
             int[] cached;
-            if (_columnWidths.TryGetValue(key, out cached))
+            if (_columnWidths.TryGetValue(page, out cached))
             {
-                for (int c = 0; c < cached.Length; c++) _grid.Columns[c].Width = cached[c];
+                for (int c = 0; c < cached.Length; c++)
+                    if (_grid.Columns[c].Width != cached[c]) _grid.Columns[c].Width = cached[c];
                 return;
             }
             int[] widths = new int[_grid.Columns.Count];
@@ -542,7 +551,7 @@ namespace PowerOptionEditor
                 _grid.Columns[c].Width = width;
                 widths[c] = width;
             }
-            _columnWidths[key] = widths;
+            if (items.Length > 0) _columnWidths[page] = widths;
         }
 
     }

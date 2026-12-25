@@ -25,9 +25,7 @@ namespace PowerOptionEditor
         static void ApplySchemeDefaults(Guid scheme, Guid group, Guid setting, SettingRow row)
         {
             if (group == Guid.Empty || setting == Guid.Empty || scheme == Guid.Empty) return;
-            string path = string.Format(CultureInfo.InvariantCulture,
-                @"SYSTEM\CurrentControlSet\Control\Power\PowerSettings\{0:D}\{1:D}\DefaultPowerSchemeValues\{2:D}",
-                group, setting, scheme);
+            string path = SchemeDefaultPath(scheme, group, setting);
             RegistryKey key = Registry.LocalMachine.OpenSubKey(path);
             if (key == null) return;
             using (key)
@@ -398,6 +396,51 @@ namespace PowerOptionEditor
             }
         }
 
+        static bool MatchesDefault(RegistryKey key, string name, uint value)
+        {
+            int expected = unchecked((int)value);
+            return Equals(key.GetValue(name), expected) ||
+                Equals(key.GetValue("Prov" + name), expected) ||
+                Equals(key.GetValue("Override" + name), expected);
+        }
+
+        static bool MatchesDefaults(string path, SettingRow row)
+        {
+            using (RegistryKey key = Registry.LocalMachine.OpenSubKey(path))
+                return key != null &&
+                    (!row.HasAcDefault || MatchesDefault(key, "ACSettingIndex", row.AcDefault)) &&
+                    (!row.HasDcDefault || MatchesDefault(key, "DCSettingIndex", row.DcDefault));
+        }
+
+        public static string DailyDefaultPath(Guid scheme, SettingRow row)
+        {
+            string definition = DefinitionPath(row.Subgroup, row.Setting);
+            if (!row.HasAcDefault && !row.HasDcDefault) return definition;
+            string direct = SchemeDefaultPath(scheme, row.Subgroup, row.Setting);
+            if (MatchesDefaults(direct, row)) return direct;
+
+            // Custom plans can inherit defaults from their power scheme personality.
+            Guid personality = new Guid("245d8541-3943-4422-b025-13a784f679b7");
+            using (RegistryKey plan = Registry.LocalMachine.OpenSubKey(SchemeValuePath(scheme, Guid.Empty, personality)))
+            {
+                if (plan == null) return definition;
+                object index = plan.GetValue("ACSettingIndex");
+                if (!(index is int) || !Equals(index, plan.GetValue("DCSettingIndex"))) return definition;
+                using (RegistryKey choice = Registry.LocalMachine.OpenSubKey(DefinitionPath(Guid.Empty, personality) + "\\" + index))
+                {
+                    byte[] bytes = choice == null ? null : choice.GetValue("SettingValue") as byte[];
+                    if (bytes == null || bytes.Length != 16) return definition;
+                    string inherited = SchemeDefaultPath(new Guid(bytes), row.Subgroup, row.Setting);
+                    return MatchesDefaults(inherited, row) ? inherited : definition;
+                }
+            }
+        }
+
+        public static string SchemeDefaultPath(Guid scheme, Guid group, Guid setting)
+        {
+            return DefinitionPath(group, setting) + @"\DefaultPowerSchemeValues\" + scheme.ToString("D");
+        }
+
         public static string SchemeValuePath(Guid scheme, Guid group, Guid setting)
         {
             return group == Guid.Empty
@@ -505,15 +548,15 @@ namespace PowerOptionEditor
             List<ValueChoice> choices = new List<ValueChoice>();
             for (int i = 0; i < names.Length; i++)
             {
-                int ordinal;
-                if (!int.TryParse(names[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out ordinal)) continue;
+                uint index;
+                if (!uint.TryParse(names[i], NumberStyles.None, CultureInfo.InvariantCulture, out index)) continue;
                 RegistryKey sub = key.OpenSubKey(names[i]);
                 if (sub == null) continue;
                 using (sub)
                 {
-                    object raw = sub.GetValue("SettingValue");
+                    // The subkey is the option index. SettingValue is its underlying payload.
                     ValueChoice choice = new ValueChoice();
-                    choice.Value = raw is int ? unchecked((uint)(int)raw) : (uint)ordinal;
+                    choice.Value = index;
                     choice.Name = ExpandResource(sub.GetValue("FriendlyName") as string);
                     if (string.IsNullOrEmpty(choice.Name))
                         choice.Name = ExpandResource(sub.GetValue("Description") as string);

@@ -58,12 +58,17 @@ namespace PowerOptionEditor
             return targets;
         }
 
-        public static uint ReapplyActiveSettings(bool hasOverlays)
+        public static uint ReapplyActiveSettings(bool hasOverlays, Guid? editedScheme = null)
         {
             IntPtr active;
             uint result = Native.PowerGetActiveScheme(IntPtr.Zero, out active);
             if (result != Native.Ok) return result;
-            try { result = Native.PowerSetActiveScheme(IntPtr.Zero, active); }
+            try
+            {
+                if (editedScheme.HasValue && (Guid)Marshal.PtrToStructure(active, typeof(Guid)) != editedScheme.Value)
+                    return Native.Ok;
+                result = Native.PowerSetActiveScheme(IntPtr.Zero, active);
+            }
             finally { Native.LocalFree(active); }
             if (!hasOverlays) return result;
             try

@@ -58,7 +58,6 @@ namespace PowerOptionEditor
         void InvalidateCatalog()
         {
             _dailyCache.Clear();
-            _columnWidths.Clear();
         }
 
         void ReloadSchemes(bool keep)
@@ -209,7 +208,6 @@ namespace PowerOptionEditor
                 if (scheme == null || mode == null) { Report(Ui.T("overlay.none")); return; }
                 string status = Ui.T("power.plan") + " " + scheme.Name + "  ·  " +
                     (active == null ? Ui.T("overlay.inactive") : active.ToString());
-                _columnWidths.Clear();
                 RunCatalogRead(Ui.T("loading.settings"), () => OverlayValues.Load(mode, scheme),
                     rows => ShowLoadedSettings("overlay:" + mode.Guid, rows,
                         (completionMessage == null ? "" : completionMessage + "  ·  ") + status, ""));
@@ -243,13 +241,6 @@ namespace PowerOptionEditor
                 string hideStatus = result.Unavailable == null ? ""
                     : HideUnavailableText(PowerCatalog.HideUnavailable(result.Unavailable));
                 _dailyCache[dailyKey] = result.Catalog;
-                if (scene)
-                {
-                    // Overrides are read live and may have changed outside the editor.
-                    string prefix = viewKey + "|";
-                    foreach (string key in new List<string>(_columnWidths.Keys))
-                        if (key.StartsWith(prefix, StringComparison.Ordinal)) _columnWidths.Remove(key);
-                }
                 ShowLoadedSettings(viewKey, result.Rows, completionMessage, hideStatus);
             });
         }

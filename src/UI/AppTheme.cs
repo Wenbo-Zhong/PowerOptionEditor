@@ -150,6 +150,23 @@ namespace PowerOptionEditor
             if (((ListView)sender).View != View.Details) e.DrawDefault = true;
         }
 
+        public void MarkDefaults(ListViewItem item, SettingRow row)
+        {
+            item.UseItemStyleForSubItems = false;
+            MarkPair(item, 2, row);
+            if (row.Overlay != null) MarkPair(item, 4, row.Overlay.Base);
+        }
+
+        void MarkPair(ListViewItem item, int column, SettingRow row)
+        {
+            Color tint = HighContrast ? Color.Empty :
+                Dark ? Color.FromArgb(47, 63, 78) : Color.FromArgb(232, 243, 255);
+            item.SubItems[column].BackColor = row.HasAc && row.HasAcDefault && row.Ac != row.AcDefault
+                ? tint : Color.Empty;
+            item.SubItems[column + 1].BackColor = row.HasDc && row.HasDcDefault && row.Dc != row.DcDefault
+                ? tint : Color.Empty;
+        }
+
         void DrawSubItem(object sender, DrawListViewSubItemEventArgs e)
         {
             ListView list = (ListView)sender;
@@ -162,6 +179,8 @@ namespace PowerOptionEditor
             e.Graphics.SetClip(bounds, System.Drawing.Drawing2D.CombineMode.Intersect);
             Color background = e.Item.Selected ? Color.FromArgb(38, 88, 135)
                 : e.ItemIndex % 2 == 0 ? Input : Color.FromArgb(36, 39, 44);
+            if (!e.Item.Selected && e.SubItem.BackColor != list.BackColor && !e.SubItem.BackColor.IsEmpty)
+                background = e.SubItem.BackColor;
             using (SolidBrush brush = new SolidBrush(background)) e.Graphics.FillRectangle(brush, bounds);
             using (Pen grid = new Pen(Color.FromArgb(67, 73, 82)))
             {

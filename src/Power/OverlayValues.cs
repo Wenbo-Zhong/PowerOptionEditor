@@ -22,6 +22,19 @@ namespace PowerOptionEditor
         uint? presetAc, presetDc;
         string path, presetPath;
 
+        Guid baseScheme;
+
+        public string BaseRegistryPath
+        {
+            get
+            {
+                string valuePath = PowerCatalog.SchemeValuePath(baseScheme, Base.Subgroup, Base.Setting);
+                using (RegistryKey key = Registry.LocalMachine.OpenSubKey(valuePath))
+                    if (key != null) return valuePath;
+                return PowerCatalog.SchemeDefaultPath(baseScheme, Base.Subgroup, Base.Setting);
+            }
+        }
+
         public string RegistryPath
         {
             get
@@ -54,10 +67,9 @@ namespace PowerOptionEditor
             List<SettingRow> rows = new List<SettingRow>();
             foreach (SettingRow b in PowerCatalog.LoadSettings(plan))
             {
-                OverlayValues v = new OverlayValues { Base = b, Mode = mode };
+                OverlayValues v = new OverlayValues { Base = b, Mode = mode, baseScheme = plan.Guid };
                 v.path = PowerCatalog.SchemeValuePath(mode.Guid, b.Subgroup, b.Setting);
-                v.presetPath = PowerCatalog.DefinitionPath(b.Subgroup, b.Setting)
-                    + @"\DefaultPowerSchemeValues\" + mode.Guid;
+                v.presetPath = PowerCatalog.SchemeDefaultPath(mode.Guid, b.Subgroup, b.Setting);
                 using (RegistryKey key = Registry.LocalMachine.OpenSubKey(v.path))
                 {
                     v.Ac = Read(key, "ACSettingIndex");

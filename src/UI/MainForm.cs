@@ -55,7 +55,7 @@ namespace PowerOptionEditor
         readonly Label _pending = new Label();
         readonly List<SettingRow> _rows = new List<SettingRow>();
         readonly Dictionary<string, List<SettingRow>> _dailyCache = new Dictionary<string, List<SettingRow>>();
-        readonly Dictionary<string, int[]> _columnWidths = new Dictionary<string, int[]>();
+        readonly Dictionary<int, int[]> _columnWidths = new Dictionary<int, int[]>();
         readonly Dictionary<string, GridPosition> _gridPositions = new Dictionary<string, GridPosition>();
         string _boundViewKey;
         bool _profilesLoaded;
@@ -150,6 +150,7 @@ namespace PowerOptionEditor
                     item.SubItems.Add(row.Overlay == null ? row.DcDefaultText : row.Overlay.Base.DcText);
                     item.SubItems.Add(row.Overlay != null ? row.Overlay.Sources : row.AttributesKnown ? (row.Hidden ? Ui.T("yes") : Ui.T("no")) : "");
                     item.SubItems.Add(row.Units ?? "");
+                    _theme.MarkDefaults(item, row);
                     item.ToolTipText = SettingGuide.Description(row);
                     item.Tag = row;
                     items[i] = item;
@@ -428,7 +429,15 @@ namespace PowerOptionEditor
             row.Dc = dc;
             row.HasAc = row.HasAc || useDefault;
             RefreshRow(row);
-            Report(Ui.T("wrote") + row.Name + Ui.T("text") + (row.Profile != Guid.Empty ? Ui.T("takes.effect.the.next.time.this.scenario.is.entered") : ""));
+            string message = Ui.T("wrote") + row.Name + Ui.T("text");
+            if (row.Profile != Guid.Empty)
+                message += Ui.T("takes.effect.the.next.time.this.scenario.is.entered");
+            else if (!scheme.Legacy && (row.HasAc || row.HasDc))
+            {
+                uint applyError = PowerCatalog.ReapplyActiveSettings(false, scheme.Guid);
+                if (applyError != Native.Ok) message += " " + Ui.T("reapply.failed") + Explain(applyError);
+            }
+            Report(message);
         }
 
         static bool TryReadEditor(ComboBox list, TextBox box, bool has, uint current, out uint value)
@@ -447,7 +456,6 @@ namespace PowerOptionEditor
 
         void RefreshRow(SettingRow row)
         {
-            _columnWidths.Clear();
             for (int i = 0; i < _grid.Items.Count; i++)
             {
                 if (!object.ReferenceEquals(_grid.Items[i].Tag, row)) continue;
@@ -458,6 +466,7 @@ namespace PowerOptionEditor
                 item.SubItems[5].Text = row.DcDefaultText;
                 item.SubItems[6].Text = row.AttributesKnown ? (row.Hidden ? Ui.T("yes") : Ui.T("no")) : "";
                 item.SubItems[7].Text = row.Units ?? "";
+                _theme.MarkDefaults(item, row);
                 break;
             }
             ShowSelected();
@@ -515,7 +524,7 @@ namespace PowerOptionEditor
                     + Ui.T("failed.08926bbc") + failed.ToString(CultureInfo.InvariantCulture) + ".";
                 if (error == Native.AccessDenied) summary += " " + Ui.T("import.stopped") + Explain(error);
                 else if (error != Native.Ok) summary += " " + Explain(error);
-                if (applyError != Native.Ok) summary += " " + Ui.T("import.apply.failed") + Explain(applyError);
+                if (applyError != Native.Ok) summary += " " + Ui.T("reapply.failed") + Explain(applyError);
                 ReloadSettings(summary);
             }
             catch (Exception ex) { Report(ex.Message); }
@@ -533,15 +542,25 @@ namespace PowerOptionEditor
             catch (Exception ex) { Report(ex.Message); }
         }
 
-        void OpenRegistry()
+        void OpenRegistry(bool fromGrid = false)
         {
             SettingRow row = SelectedRow();
             if (row == null || row.Legacy) return;
             try
             {
-                string path = row.Overlay != null ? row.Overlay.RegistryPath : row.Profile == Guid.Empty
-                    ? PowerCatalog.DefinitionPath(row.Subgroup, row.Setting)
-                    : ProfileCatalog.Path(row, row.Profile, row.ProfileScheme);
+                string path;
+                if (row.Overlay != null)
+                    path = fromGrid ? row.Overlay.BaseRegistryPath : row.Overlay.RegistryPath;
+                else if (row.Profile != Guid.Empty)
+                    path = ProfileCatalog.Path(row, row.Profile, row.ProfileScheme);
+                else if (fromGrid)
+                {
+                    SchemeItem scheme = _schemes.SelectedItem as SchemeItem;
+                    if (scheme == null) return;
+                    path = PowerCatalog.DailyDefaultPath(scheme.Guid, row);
+                }
+                else
+                    path = PowerCatalog.DefinitionPath(row.Subgroup, row.Setting);
                 using (RegistryKey target = Registry.LocalMachine.OpenSubKey(path))
                 {
                     if (target == null)
