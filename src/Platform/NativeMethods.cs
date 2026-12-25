@@ -62,9 +62,9 @@ namespace PowerOptionEditor
         [DllImport("powrprof.dll", SetLastError = true)]
         public static extern uint PowerWriteDCValueIndex(IntPtr root, IntPtr scheme, IntPtr subgroup, IntPtr setting, uint value);
         [DllImport("powrprof.dll", SetLastError = true)]
-        public static extern uint PowerReadACDefaultIndex(IntPtr root, IntPtr subgroup, IntPtr setting, out uint value);
+        public static extern uint PowerReadACDefaultIndex(IntPtr root, IntPtr scheme, IntPtr subgroup, IntPtr setting, out uint value);
         [DllImport("powrprof.dll", SetLastError = true)]
-        public static extern uint PowerReadDCDefaultIndex(IntPtr root, IntPtr subgroup, IntPtr setting, out uint value);
+        public static extern uint PowerReadDCDefaultIndex(IntPtr root, IntPtr scheme, IntPtr subgroup, IntPtr setting, out uint value);
         [DllImport("powrprof.dll", SetLastError = true)]
         public static extern uint PowerReadValueMin(IntPtr root, IntPtr subgroup, IntPtr setting, out uint value);
         [DllImport("powrprof.dll", SetLastError = true)]

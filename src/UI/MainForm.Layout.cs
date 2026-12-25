@@ -59,6 +59,7 @@ namespace PowerOptionEditor
             _mode.TabPages.Add(Ui.T("daily"));
             _mode.TabPages.Add(Ui.T("scenarios"));
             _mode.Padding = new Point(Dpi.S(12), Dpi.S(5));
+            _mode.TabPages.Add(Ui.T("overlay"));
             _mode.Dock = DockStyle.Fill;
             Controls.Add(_mode);
             _mode.TabPages[0].Controls.Add(_pageContent);
@@ -66,7 +67,7 @@ namespace PowerOptionEditor
             // container would also disable every daily setting inside it.
             _mode.Selecting += delegate(object sender, TabControlCancelEventArgs e)
             {
-                if (_catalogLoading || (e.TabPageIndex == 1 && !PowerCatalog.Modern)) e.Cancel = true;
+                if (_catalogLoading || (e.TabPageIndex > 0 && !PowerCatalog.Modern)) e.Cancel = true;
                 else SaveGridPosition();
             };
             _mode.SelectedIndexChanged += delegate { ReloadProfiles(); };
@@ -80,6 +81,15 @@ namespace PowerOptionEditor
             _profiles.Visible = _profileSchemes.Visible = false;
             _profiles.SelectedIndexChanged += delegate { ReloadProfileSchemes(); };
             _profileSchemes.SelectedIndexChanged += delegate { ReloadSettings(); };
+            _overlays.DropDownStyle = ComboBoxStyle.DropDownList;
+            _overlays.Width = Dpi.S(260);
+            _overlays.Visible = _differences.Visible = false;
+            _overlays.SelectedIndexChanged += delegate { if (OverlayMode) ReloadSettings(); };
+            _differences.Text = Ui.T("overlay.filter");
+            _differences.AutoSize = true;
+            _differences.CheckedChanged += delegate { BindGrid(); };
+            AddBar(_overlays);
+            AddBar(_differences);
             // Scheme overrides are listed together in the scenario grid.
             // Keep this selector internal so the toolbar only needs the scenario menu.
             Label planCaption = MakeLabel(Ui.T("power.plan"));
@@ -119,7 +129,7 @@ namespace PowerOptionEditor
                 new MenuItem(Ui.T("restart.as.administrator"), delegate { RelaunchAdmin(); }) });
             commands.Popup += delegate
             {
-                activate.Visible = export.Visible = import.Visible = unhide.Visible = separator.Visible = !SceneMode;
+                activate.Visible = export.Visible = import.Visible = unhide.Visible = separator.Visible = !SceneMode && !OverlayMode;
                 activate.Enabled = _schemes.SelectedItem != null;
                 export.Enabled = import.Enabled = unhide.Enabled = PowerCatalog.Modern;
             };
@@ -280,9 +290,29 @@ namespace PowerOptionEditor
             reg.Click += delegate { OpenRegistry(); };
             _actionRow.Controls.Add(_hidden);
             _actionRow.Controls.Add(_defaults);
+            _resetAc = MakeButton(Ui.T("overlay.resetac"));
+            _resetDc = MakeButton(Ui.T("overlay.resetdc"));
+            _resetAc.Visible = _resetDc.Visible = false;
+            _resetAc.Click += delegate { ResetOverlay(true); };
+            _resetDc.Click += delegate { ResetOverlay(false); };
+            _actionRow.Controls.Add(_resetAc);
+            _actionRow.Controls.Add(_resetDc);
             _actionRow.Controls.Add(copy);
             _actionRow.Controls.Add(reg);
             _actionRow.Controls.Add(_apply);
+            Button details = MakeButton(Ui.T("copy.details"));
+            details.Click += delegate {
+                SettingRow row = SelectedRow();
+                if (row == null) return;
+                try
+                {
+                    string source = OverlayMode ? _overlays.Text : SceneMode ? _profiles.Text + " / " + row.ProfileScheme : _schemes.Text;
+                    Clipboard.SetText(SettingGuide.Details(row, source));
+                    Report(Ui.T("details.copied"));
+                }
+                catch (Exception ex) { Report(ex.Message); }
+            };
+            _actionRow.Controls.Add(details);
         }
 
         void InitializeStatus()
@@ -487,7 +517,7 @@ namespace PowerOptionEditor
 
         void FitColumns(ListViewItem[] items)
         {
-            string key = (_boundViewKey ?? "") + "|" + _search.Text;
+            string key = (_boundViewKey ?? "") + "|" + (OverlayMode && _differences.Checked) + "|" + _search.Text;
             int[] cached;
             if (_columnWidths.TryGetValue(key, out cached))
             {

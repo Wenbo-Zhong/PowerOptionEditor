@@ -87,7 +87,7 @@ namespace PowerOptionEditor
                 }
                 finally { _filling = false; }
 
-                if (SceneMode) ReloadProfiles();
+                if (SceneMode || OverlayMode) ReloadProfiles();
                 else ReloadSettings(schemes.Count == 0 ? Ui.T("no.power.plans.were.found") : null);
             });
         }
@@ -97,9 +97,33 @@ namespace PowerOptionEditor
             _pageContent.SuspendLayout();
             _mode.SelectedTab.Controls.Add(_pageContent);
             _profiles.Visible = _scenarioCaption.Visible = SceneMode;
-            foreach (Control control in _dailyControls) control.Visible = !SceneMode;
+            foreach (Control control in _dailyControls) control.Visible = !SceneMode && !OverlayMode;
+            _overlays.Visible = _differences.Visible = _resetAc.Visible = _resetDc.Visible = OverlayMode;
+            _grid.Columns[4].Text = Ui.T(OverlayMode ? "overlay.ac" : "default.ac");
+            _grid.Columns[5].Text = Ui.T(OverlayMode ? "overlay.dc" : "default.battery");
+            _grid.Columns[6].Text = Ui.T(OverlayMode ? "overlay.sources" : "hidden");
             _pageContent.ResumeLayout(true);
             QueueLayoutRepair();
+            if (OverlayMode)
+            {
+                ClearSettings();
+                SchemeItem last = _overlays.SelectedItem as SchemeItem;
+                RunCatalogRead(Ui.T("loading.settings"), PowerCatalog.LoadOverlays, modes =>
+                {
+                    _filling = true;
+                    try
+                    {
+                        _overlays.Items.Clear();
+                        _overlays.Items.AddRange(modes.ToArray());
+                        int index = last == null ? -1 : modes.FindIndex(m => m.Guid == last.Guid);
+                        if (index < 0) index = modes.FindIndex(m => m.Active);
+                        if (modes.Count > 0) _overlays.SelectedIndex = Math.Max(0, index);
+                    }
+                    finally { _filling = false; }
+                    ReloadSettings();
+                });
+                return;
+            }
             if (!SceneMode) { ReloadSettings(); return; }
             ClearSettings();
             if (_profilesLoaded) { ReloadProfileSchemes(); return; }
@@ -176,6 +200,21 @@ namespace PowerOptionEditor
             ClearSettings();
 
             SchemeItem scheme = _schemes.SelectedItem as SchemeItem;
+            if (OverlayMode)
+            {
+                SchemeItem mode = _overlays.SelectedItem as SchemeItem;
+                SchemeItem active = null;
+                foreach (SchemeItem plan in _schemes.Items) if (plan.Active) scheme = plan;
+                foreach (SchemeItem item in _overlays.Items) if (item.Active) active = item;
+                if (scheme == null || mode == null) { Report(Ui.T("overlay.none")); return; }
+                string status = Ui.T("power.plan") + " " + scheme.Name + "  ·  " +
+                    (active == null ? Ui.T("overlay.inactive") : active.ToString());
+                _columnWidths.Clear();
+                RunCatalogRead(Ui.T("loading.settings"), () => OverlayValues.Load(mode, scheme),
+                    rows => ShowLoadedSettings("overlay:" + mode.Guid, rows,
+                        (completionMessage == null ? "" : completionMessage + "  ·  ") + status, ""));
+                return;
+            }
             bool scene = SceneMode;
             ProfileItem profile = scene ? _profiles.SelectedItem as ProfileItem : null;
             if (scheme == null || (scene && profile == null))

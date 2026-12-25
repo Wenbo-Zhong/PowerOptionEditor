@@ -2,6 +2,45 @@
 
 查看并修改 Windows 电源方案设置，包括新版 Windows 隐藏的高级选项。界面支持简体中文、繁体中文和英文。许可：[GNU GPL v3](LICENSE)。
 
+## 桌面与 AI 协作
+
+「电源模式」页可编辑处理器、图形和 AMD Power Slider 的 Overlay 档位（0–3）。AMD 档位写入所选模式的用户覆盖项，再用 Windows 电源接口读回核对，可能需要管理员权限。下拉框选择要查看或修改的模式，不会切换系统模式。表格按插电、离电分别显示自定义值、模式预设或从活动基础计划继承的值。勾选「仅显示与基础计划不同的项」可比较数值，相同数值的自定义项也会被筛掉。
+
+点「写入数值」只保存有变化的一侧或两侧。清除某一侧的覆盖会立即恢复该侧的模式预设，没有预设时继承基础计划。双击优先定位自定义值所在的注册表项，其次是模式预设，最后是设置定义。更换系统模式或电源计划后点「刷新」。
+
+在搜索框输入名称、GUID 或 Windows 别名（如 PERFEPP、SMTUNPARKPOLICY）。选中设置后点「复制详情」，可以把方案、交流电和电池值、可用默认值、说明和枚举选项一起发给别人。部分处理器设置提供额外解释。别名来自本机 powercfg /aliases，缺失时仍可用 GUID。
+
+解决方案同时生成独立的 PowerOptionEditor.Mcp.exe。两个程序共享设置目录、场景和 XML 代码，均面向 .NET Framework 4.0 完整版 x64。MCP 需要支持新版电源 API 的 Windows。只使用桌面功能时只需部署 PowerOptionEditor.exe。
+
+### 连接 MCP
+
+使用本地 stdio 客户端启动 PowerOptionEditor.Mcp.exe，无需打开桌面窗口。在项目根目录构建后，可用以下命令注册到 Codex。
+
+~~~powershell
+codex mcp add power-options -- (Resolve-Path .\bin\Release\PowerOptionEditor.Mcp.exe).Path
+~~~
+
+默认只读。可以直接问「请用 power-options 逐页检查全部日常设置，列出游戏场景对它们的覆盖，分别解释插电和离电的取舍」。
+
+- get_power_snapshot 首次返回目标、场景、覆盖项和首批日常设置。把返回的 scheme 和 daily.nextOffset 作为 scheme、offset 继续查询，直到 nextOffset 为空。各页重新读取系统，调整电源方案后请重新开始。覆盖层可按各自的 scheme GUID 查询。
+- get_power_setting 接受 setting 别名或 GUID。list_power_groups、list_power_settings、search_power_settings、list_profiles、get_profile_settings 用于定向查询。AC 表示插电，DC 表示电池，空值表示未读取到或未覆盖。
+- get_system_info、list_power_schemes、compare_power_settings 和 analyze_power_policy 提供硬件概况、方案列表、与已知默认值的差异和策略提示。分析结果取自配置，实际影响需结合平台支持与测量判断。
+- export_power_settings 返回 XML 文本。使用同一个 snapshot 和 nextOffset 逐段拼接 xml 字段。preview_power_import 接收完整 xml 文本。XML 备份包含方案和覆盖层的可读数值，场景与隐藏属性单独管理。
+
+### 可选写入
+
+只有将 --allow-write 作为服务程序的启动参数时才提供 apply_power_changes 和 preview_power_rollback。服务沿用启动账户权限。先调用 preview_power_changes，例如以下请求参数。
+
+~~~json
+{"changes":[{"setting":"PERFEPP","ac":35,"dc":50}]}
+~~~
+
+scheme 默认为活动方案，profile 可指定已有场景 GUID。hidden 控制全局隐藏属性，defaults 请求可用的方案默认值。单次最多 100 条。预览 XML 导入也走同一写入流程。核对差异后，在同一会话用最新预览的 token 调用 apply_power_changes。令牌限用一次，五分钟有效。令牌用于关联预览，由客户端负责征求用户确认。
+
+服务写入前复核原值，在 %LOCALAPPDATA%\PowerOptionEditor\Backups 保存原值 JSON，写后读回。失败时尝试撤销已写入的值并报告失败项。preview_power_rollback 可预览撤销本会话最近一批成功修改。跨会话可将备份中的 changes 分批交给 preview_power_changes。场景覆盖下次进入场景时生效，桌面端点「刷新」查看改动。
+
+构建后可用 PowerShell 7 运行 `pwsh -File scripts/test-mcp.ps1` 检查只读协议、分页、场景与 XML 往返。
+
 ## 参与翻译
 
 界面文案集中在 [`locales/`](locales/)：`en.xml`、`zh-Hans.xml` 和 `zh-Hant.xml`。新增语言只需复制英文文件、翻译文本并提交对应语言的 XML，无需修改 C# 或工程文件。程序按系统界面语言选择翻译，缺失条目回退英文；语言文件自动嵌入 EXE。贡献步骤见 [Translation guide (English)](locales/README.md)，校验命令为 `python scripts/validate-locales.py`。

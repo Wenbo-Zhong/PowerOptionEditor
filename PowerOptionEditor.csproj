@@ -39,12 +39,14 @@
     </Compile>
     <Compile Include="src\UI\AppTheme.cs" />
     <Compile Include="src\UI\Ui.cs" />
+    <Compile Include="src\Power\OverlayValues.cs" />
     <Compile Include="src\Power\PowerCatalog.cs" />
     <Compile Include="src\Power\PowerCatalog.Registry.cs">
       <DependentUpon>PowerCatalog.cs</DependentUpon>
     </Compile>
     <Compile Include="src\Power\LegacyCatalog.cs" />
     <Compile Include="src\Power\PowerModels.cs" />
+    <Compile Include="src\Power\SettingGuide.cs" />
     <Compile Include="src\Power\PlanFile.cs" />
     <Compile Include="src\Profiles\ProfileCatalog.cs" />
     <Compile Include="src\Profiles\ProfileDefinitions.cs" />

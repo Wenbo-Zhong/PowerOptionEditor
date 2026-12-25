@@ -32,12 +32,14 @@ namespace PowerOptionEditor
     sealed class SettingRow
     {
         public bool Legacy;
+        public OverlayValues Overlay;
         public Guid Profile;
         public Guid ProfileScheme;
         public int LegacyField;
         public Guid Subgroup;
         public Guid Setting;
         public string GroupName = "";
+        public string Alias = "";
         public string Name = "";
         public string Description = "";
         public string Units = "";

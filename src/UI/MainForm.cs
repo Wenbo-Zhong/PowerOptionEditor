@@ -33,6 +33,10 @@ namespace PowerOptionEditor
         bool _themeUpdateQueued;
         readonly TableLayoutPanel _pageContent = new TableLayoutPanel();
         readonly List<Control> _dailyControls = new List<Control>();
+        readonly ComboBox _overlays = new ComboBox();
+        readonly CheckBox _differences = new CheckBox();
+        Button _resetAc, _resetDc;
+        bool OverlayMode { get { return _mode.SelectedIndex == 2; } }
         bool SceneMode { get { return _mode.SelectedIndex == 1; } }
         readonly TextBox _search = new TextBox();
         readonly ListView _grid = new BufferedListView();
@@ -119,6 +123,7 @@ namespace PowerOptionEditor
             for (int i = 0; i < _rows.Count; i++)
             {
                 SettingRow row = _rows[i];
+                if (row.Overlay != null && _differences.Checked && !row.Overlay.Differs(row)) continue;
                 if (query.Length == 0 || Contains(row, query)) view.Add(row);
             }
             view.Sort(delegate(SettingRow a, SettingRow b)
@@ -141,11 +146,11 @@ namespace PowerOptionEditor
                     item.SubItems.Add(row.Name);
                     item.SubItems.Add(row.AcText);
                     item.SubItems.Add(row.DcText);
-                    item.SubItems.Add(row.AcDefaultText);
-                    item.SubItems.Add(row.DcDefaultText);
-                    item.SubItems.Add(row.AttributesKnown ? (row.Hidden ? Ui.T("yes") : Ui.T("no")) : "");
+                    item.SubItems.Add(row.Overlay == null ? row.AcDefaultText : row.Overlay.Base.AcText);
+                    item.SubItems.Add(row.Overlay == null ? row.DcDefaultText : row.Overlay.Base.DcText);
+                    item.SubItems.Add(row.Overlay != null ? row.Overlay.Sources : row.AttributesKnown ? (row.Hidden ? Ui.T("yes") : Ui.T("no")) : "");
                     item.SubItems.Add(row.Units ?? "");
-                    item.ToolTipText = row.Description ?? "";
+                    item.ToolTipText = SettingGuide.Description(row);
                     item.Tag = row;
                     items[i] = item;
                 }
@@ -170,6 +175,7 @@ namespace PowerOptionEditor
         static bool Contains(SettingRow row, string query)
         {
             return IndexOf(row.GroupName, query) || IndexOf(row.Name, query) || IndexOf(row.Description, query)
+                || IndexOf(row.Setting.ToString("B"), query) || IndexOf(row.Alias, query)
                 || IndexOf(row.AcText, query) || IndexOf(row.DcText, query) || IndexOf(row.Units, query);
         }
 
@@ -192,11 +198,16 @@ namespace PowerOptionEditor
             try
             {
                 bool has = row != null;
-                _apply.Enabled = has && (row.HasAc || row.HasDc);
+                OverlayValues mode = has ? row.Overlay : null;
+                bool editable = mode == null || mode.Editable;
+                _editorRow.Enabled = !_catalogLoading && editable;
+                _resetAc.Enabled = editable && mode != null && mode.Ac.HasValue;
+                _resetDc.Enabled = editable && mode != null && mode.Dc.HasValue;
+                _apply.Enabled = editable && has && (row.HasAc || row.HasDc);
                 _defaults.Enabled = has && !row.Legacy && (row.HasAcDefault || row.HasDcDefault);
-                _hidden.Enabled = has && row.AttributesKnown && !row.Legacy && row.Profile == Guid.Empty;
                 _settingTitle.Text = has ? row.Name : Ui.T("select.setting");
-                _description.Text = has ? (row.Description ?? "") + (row.Profile != Guid.Empty ? Ui.T("scenario.override.missing.values.use.daily.settings.changes.take.effec") : "") : "";
+                _hidden.Enabled = mode == null && has && row.AttributesKnown && !row.Legacy && row.Profile == Guid.Empty;
+                _description.Text = has ? SettingGuide.Description(row) + (row.Profile != Guid.Empty ? Ui.T("scenario.override.missing.values.use.daily.settings.changes.take.effec") : "") : "";
                 if (!has)
                 {
                     _meta.Text = "";
@@ -207,10 +218,13 @@ namespace PowerOptionEditor
                     _hidden.Checked = false;
                     return;
                 }
+                if (mode != null)
+                    _description.Text = (editable ? Ui.T("overlay.help") + " " + row.AcDefaultText + " / " + row.DcDefaultText
+                        : Ui.T("overlay.readonly")) + Environment.NewLine + _description.Text;
                 _hidden.Checked = row.Hidden;
                 StringBuilder meta = new StringBuilder();
                 if (row.Legacy) meta.Append(Ui.T("legacy.field"));
-                else meta.Append(row.Setting.ToString("B"));
+                else meta.Append(row.Alias).Append("  ").Append(row.Setting.ToString("B"));
                 if (row.HasRange)
                 {
                     meta.Append(Ui.T("range"));
@@ -253,6 +267,7 @@ namespace PowerOptionEditor
             _dcBox.ForeColor = _dcList.ForeColor = dcChanged ? _theme.PendingText : _theme.InputText;
             _hidden.BackColor = hiddenChanged ? _theme.Pending : _theme.Detail;
             _hidden.ForeColor = hiddenChanged ? _theme.PendingText : _theme.Text;
+            if (row != null && row.Overlay != null) _apply.Enabled = changed && row.Overlay.Editable;
             _apply.Text = changed
                 ? Ui.T("write.values.pending")
                 : Ui.T("write.values");
@@ -337,6 +352,27 @@ namespace PowerOptionEditor
             finally { UseWaitCursor = false; }
         }
 
+        void ResetOverlay(bool ac)
+        {
+            SettingRow row = SelectedRow();
+            if (row == null || row.Overlay == null) return;
+            SaveOverlay(row, ac ? null : row.Overlay.Ac, ac ? row.Overlay.Dc : null);
+        }
+
+        void SaveOverlay(SettingRow row, uint? ac, uint? dc)
+        {
+            if (_catalogLoading || !OverlayMode || row.Overlay == null ||
+                row.Overlay.Mode != _overlays.SelectedItem) return;
+            string message;
+            try
+            {
+                row.Overlay.Save(ac, dc);
+                message = Ui.T("wrote") + row.Name;
+            }
+            catch (Exception ex) { message = ex.Message; }
+            ReloadSettings(message);
+        }
+
         void OnApply(bool useDefault)
         {
             if (_filling) return;
@@ -356,7 +392,7 @@ namespace PowerOptionEditor
                 Report(Ui.T("enter.an.integer.from.0.to.4294967295"));
                 return;
             }
-            if (row.Profile != Guid.Empty && row.HasRange &&
+            if ((row.Overlay != null || row.Profile != Guid.Empty) && row.HasRange &&
                 ((row.HasAc && (ac < row.Min || ac > row.Max || (row.Increment > 1 && (ac - row.Min) % row.Increment != 0))) ||
                  (row.HasDc && (dc < row.Min || dc > row.Max || (row.Increment > 1 && (dc - row.Min) % row.Increment != 0)))))
             {
@@ -365,6 +401,13 @@ namespace PowerOptionEditor
             }
             InvalidateCatalog();
             uint rc = Native.Ok;
+            if (OverlayMode || row.Overlay != null)
+            {
+                if (row.Overlay != null && !useDefault)
+                    SaveOverlay(row, row.HasAc && ac != row.Ac ? ac : row.Overlay.Ac,
+                        row.HasDc && dc != row.Dc ? dc : row.Overlay.Dc);
+                return;
+            }
             if (row.HasAc) rc = PowerCatalog.WriteIndex(scheme, row, true, ac);
             if (rc == Native.Ok && row.HasDc) rc = PowerCatalog.WriteIndex(scheme, row, false, dc);
             if (rc != Native.Ok)
@@ -496,7 +539,7 @@ namespace PowerOptionEditor
             if (row == null || row.Legacy) return;
             try
             {
-                string path = row.Profile == Guid.Empty
+                string path = row.Overlay != null ? row.Overlay.RegistryPath : row.Profile == Guid.Empty
                     ? PowerCatalog.DefinitionPath(row.Subgroup, row.Setting)
                     : ProfileCatalog.Path(row, row.Profile, row.ProfileScheme);
                 using (RegistryKey target = Registry.LocalMachine.OpenSubKey(path))

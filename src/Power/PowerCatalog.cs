@@ -28,12 +28,32 @@ namespace PowerOptionEditor
         {
             List<SchemeItem> targets = LoadSchemes();
             hasOverlays = false;
+            foreach (SchemeItem item in LoadOverlays())
+            {
+                if (targets.Exists(s => s.Guid == item.Guid)) continue;
+                targets.Add(item);
+                hasOverlays = true;
+            }
+            return targets;
+        }
+
+        public static Guid ActiveOverlay()
+        {
+            Guid id;
+            try { return Native.PowerGetActualOverlayScheme(out id) == Native.Ok ? id : Guid.Empty; }
+            catch (EntryPointNotFoundException) { return Guid.Empty; }
+        }
+
+        public static List<SchemeItem> LoadOverlays()
+        {
+            List<SchemeItem> targets = new List<SchemeItem>();
             if (!Modern) return targets;
+            Guid active = ActiveOverlay();
             foreach (Guid id in Enumerate(null, null, Native.AccessOverlayScheme))
             {
                 if (id == Guid.Empty || targets.Exists(s => s.Guid == id)) continue;
-                targets.Add(new SchemeItem { Guid = id });
-                hasOverlays = true;
+                string name = Text(NativeKind.Friendly, id, null, null);
+                targets.Add(new SchemeItem { Guid = id, Active = id == active, Name = string.IsNullOrEmpty(name) ? id.ToString() : name });
             }
             return targets;
         }
@@ -103,6 +123,7 @@ namespace PowerOptionEditor
                     rows.Add(ReadSetting(scheme.Guid, group, groupName, settings[s]));
             }
             AddRegistrySettings(rows, scheme.Guid);
+            foreach (SettingRow row in rows) row.Alias = SettingGuide.Alias(row.Setting);
             return rows;
         }
 
@@ -193,9 +214,9 @@ namespace PowerOptionEditor
             { row.HasAc = true; row.Ac = value; }
             if (Native.PowerReadDCValueIndex(IntPtr.Zero, schemePtr, groupPtr, settingPtr, out value) == Native.Ok)
             { row.HasDc = true; row.Dc = value; }
-            if (Native.PowerReadACDefaultIndex(IntPtr.Zero, groupPtr, settingPtr, out value) == Native.Ok)
+            if (Native.PowerReadACDefaultIndex(IntPtr.Zero, schemePtr, groupPtr, settingPtr, out value) == Native.Ok)
             { row.HasAcDefault = true; row.AcDefault = value; }
-            if (Native.PowerReadDCDefaultIndex(IntPtr.Zero, groupPtr, settingPtr, out value) == Native.Ok)
+            if (Native.PowerReadDCDefaultIndex(IntPtr.Zero, schemePtr, groupPtr, settingPtr, out value) == Native.Ok)
             { row.HasDcDefault = true; row.DcDefault = value; }
             ApplySchemeDefaults(scheme, row.Subgroup, row.Setting, row);
         }

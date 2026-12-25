@@ -398,11 +398,16 @@ namespace PowerOptionEditor
             }
         }
 
-        static void ApplySchemeValue(Guid scheme, Guid group, Guid setting, SettingRow row)
+        public static string SchemeValuePath(Guid scheme, Guid group, Guid setting)
         {
-            string path = group == Guid.Empty
+            return group == Guid.Empty
                 ? SchemeRoot + "\\" + scheme.ToString("D") + "\\" + setting.ToString("D")
                 : SchemeRoot + "\\" + scheme.ToString("D") + "\\" + group.ToString("D") + "\\" + setting.ToString("D");
+        }
+
+        static void ApplySchemeValue(Guid scheme, Guid group, Guid setting, SettingRow row)
+        {
+            string path = SchemeValuePath(scheme, group, setting);
             using (RegistryKey key = Registry.LocalMachine.OpenSubKey(path))
             {
                 if (key == null) return;
